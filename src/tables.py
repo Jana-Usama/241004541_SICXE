@@ -1,4 +1,5 @@
 #Format 1 instructions
+
 FORMAT1 = {
     "FIX": 0xC4,
     "FLOAT": 0xC0,
@@ -9,6 +10,7 @@ FORMAT1 = {
 }
 
 #Format 2 instructions
+
 FORMAT2 = {
     "ADDR": 0x90,
     "CLEAR": 0xB4,
@@ -24,6 +26,7 @@ FORMAT2 = {
 }
 
 #Format 3 and 4 instructions
+
 FORMAT34 = {
     "ADD": 0x18,
     "ADDF": 0x58,
@@ -80,3 +83,28 @@ REGISTER_CODES = {
     "PC": 8,
     "SW": 9
 }
+
+#Assembler directives
+
+DIRECTIVES = {
+    "START", "END", "BYTE", "WORD", "RESB", "RESW",
+    "BASE", "NOBASE", "LTORG", "EQU", "ORG",
+}
+
+
+# Returns (format, opcode) or None
+
+def lookup_instruction(mnemonic):
+    name = mnemonic.upper()
+    if name.startswith("+"):
+        base = name[1:]
+        if base in FORMAT34:
+            return (4, FORMAT34[base])
+        return None
+    if name in FORMAT1:
+        return (1, FORMAT1[name])
+    if name in FORMAT2:
+        return (2, FORMAT2[name])
+    if name in FORMAT34:
+        return (3, FORMAT34[name])
+    return None
