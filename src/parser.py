@@ -1,5 +1,5 @@
 from errors import AssemblerError
-from tables import FORMAT1
+from tables import FORMAT1, FORMAT34
 
 # Returns True for blank lines and for comment lines
 
@@ -55,3 +55,44 @@ def split_line(line_number, text):
     if opcode not in NO_OPERAND and remainder:
         operand = extract_operand(remainder, line_number)
     return (label, opcode, operand)
+
+
+# Works out the addressing details of an instruction from its opcode and operand
+# Returns a dictionary with: mnemonic, extended (format 4),
+# mode, indexed, value
+# Only format 3/4 instructions are analysed; format 1/2 operands are left as written
+def analyze_operand(opcode, operand, line_number):
+    extended = opcode.startswith("+")
+    mnemonic = opcode[1:] if extended else opcode
+    result = {
+        "mnemonic": mnemonic,
+        "extended": extended,
+        "mode": "simple",
+        "indexed": False,
+        "value": operand,
+    }
+
+    if extended and mnemonic not in FORMAT34:
+        raise AssemblerError("Only format 3/4 instructions can use the + prefix", line_number)
+    if mnemonic not in FORMAT34:
+        return result
+
+    value = operand
+    if value.upper().endswith(",X"):
+        result["indexed"] = True
+        value = value[:-2]
+
+    if value.startswith("#"):
+        result["mode"] = "immediate"
+        value = value[1:]
+    elif value.startswith("@"):
+        result["mode"] = "indirect"
+        value = value[1:]
+
+    if result["indexed"] and result["mode"] != "simple":
+        raise AssemblerError("Indexed addressing cannot be combined with # or @", line_number)
+    if value == "" and mnemonic != "RSUB":
+        raise AssemblerError("Missing operand", line_number)
+
+    result["value"] = value
+    return result
