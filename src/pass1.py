@@ -24,6 +24,52 @@ def instruction_length(opcode):
         return None
     return info[0]
 
+
+#Converts a decimal string to a non-negative integer or raises AssemblerError
+
+def parse_decimal(text, line_number):
+    try:
+        value = int(text)
+    except ValueError:
+        raise AssemblerError(f"Invalid number '{text}'", line_number)
+    if value < 0:
+        raise AssemblerError("Number cannot be negative", line_number)
+    return value
+
+
+#Returns the length in bytes of a BYTE operand
+
+def byte_length(operand, line_number):
+    if len(operand) >= 4 and operand[1] == "'" and operand.endswith("'"):
+        kind = operand[0].upper()
+        body = operand[2:-1]
+        if kind == "C":
+            return len(body)
+        if kind == "X":
+            if len(body) % 2 != 0:
+                raise AssemblerError("Hex constant must have an even number of digits", line_number)
+            parse_hex(body, line_number)
+            return len(body) // 2
+    raise AssemblerError(f"Invalid BYTE operand '{operand}'", line_number)
+
+
+#Returns the number of bytes a directive takes in memory
+#Directives that reserve nothing return 0
+
+def directive_length(opcode, operand, line_number):
+    if opcode in ("WORD", "RESW", "RESB", "BYTE") and operand == "":
+        raise AssemblerError("Missing operand", line_number)
+    if opcode == "WORD":
+        return 3
+    if opcode == "RESW":
+        return 3 * parse_decimal(operand, line_number)
+    if opcode == "RESB":
+        return parse_decimal(operand, line_number)
+    if opcode == "BYTE":
+        return byte_length(operand, line_number)
+    return 0
+
+
 #Runs Pass 1. Returns a dictionary with the program name, the start address,
 #the location counter and a list of records
 
@@ -52,10 +98,11 @@ def pass1(lines):
             pass
         else:
             length = instruction_length(opcode)
-            if length is not None:
-                program["locctr"] += length
-            elif opcode not in DIRECTIVES:
+            if length is None and opcode in DIRECTIVES:
+                length = directive_length(opcode, operand, number)
+            if length is None:
                 raise AssemblerError(f"Invalid operation code '{opcode}'", number)
+            program["locctr"] += length
 
         if program["locctr"] > MAX_ADDRESS + 1:
             raise AssemblerError("Program exceeds the available memory", number)
