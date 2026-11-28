@@ -70,6 +70,12 @@ def directive_length(opcode, operand, line_number):
     return 0
 
 
+#A label must start with a letter and contain only letters or digits or underscores
+
+def is_valid_label(label):
+    return label[0].isalpha() and label.replace("_", "a").isalnum()
+
+
 #Runs Pass 1. Returns a dictionary with the program name, the start address,
 #the location counter and a list of records
 
@@ -78,7 +84,7 @@ def pass1(lines):
     if not statements:
         raise AssemblerError("Source file has no statements")
 
-    program = {"name": "", "start": 0, "locctr": 0, "records": []}
+    program = {"name": "", "start": 0, "locctr": 0, "records": [], "symtab": {}}
 
     for index, (number, text) in enumerate(statements):
         label, opcode, operand = split_line(number, text)
@@ -106,6 +112,14 @@ def pass1(lines):
 
         if program["locctr"] > MAX_ADDRESS + 1:
             raise AssemblerError("Program exceeds the available memory", number)
+
+        if label and opcode != "START":
+            if not is_valid_label(label):
+                raise AssemblerError(f"Invalid label '{label}'", number)
+            key = label.upper()
+            if key in program["symtab"]:
+                raise AssemblerError(f"Duplicate label '{label}'", number)
+            program["symtab"][key] = location
 
         program["records"].append({
             "line": number,
