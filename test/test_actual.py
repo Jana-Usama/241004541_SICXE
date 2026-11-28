@@ -21,7 +21,7 @@ class TestActualPrograms(unittest.TestCase):
                          ["H^COPY  ^001000^000009", "T^001000^06^010005^0F2000", "E^001000"])
 
     def test_basic(self):
-        self.assertEqual(assemble_file("actual", "basic.asm"), [
+        self.assertEqual(assemble_file("basic.asm"), [
             "H^PROG  ^000100^00001A",
             "T^000100^14^010005^692011^0F200B^032003^3F2FF1^48454C4C4F",
             "T^000117^03^000005",
@@ -45,8 +45,19 @@ class TestActualPrograms(unittest.TestCase):
 
     def test_error_program(self):
         with self.assertRaises(AssemblerError) as cm:
-            assemble_file("actual", "error.asm")
+            assemble_file("error.asm")
         self.assertEqual(str(cm.exception), "Error at line 3: Undefined symbol 'MISSING'")
+
+
+    def test_example(self):
+        self.assertEqual(assemble_file("actual", "example.asm"), [
+            "H^MAIN  ^004000^00103D",
+            "T^004000^1E^69105033^B410^750006^53A018^57A01B^B850^3B2FF5^4B105036^034006^0F4000",
+            "T^00401E^0C^534009^3E200C^414243444546",
+            "T^005036^07^4F0000^454F46^05",
+            "M^004001^05",
+            "M^004015^05",
+            "E^004000"])
 
 
 class TestOutputPath(unittest.TestCase):
