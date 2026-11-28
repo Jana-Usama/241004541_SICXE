@@ -6,7 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "src"))
 
 from errors import AssemblerError
-from main import assemble, read_source
+from main import assemble, read_source, output_path
 
 
 #Assembles a file in the test folder and returns the object program lines
@@ -47,6 +47,13 @@ class TestActualPrograms(unittest.TestCase):
         with self.assertRaises(AssemblerError) as cm:
             assemble_file("actual", "error.asm")
         self.assertEqual(str(cm.exception), "Error at line 3: Undefined symbol 'MISSING'")
+
+
+class TestOutputPath(unittest.TestCase):
+    def test_output_path(self):
+        self.assertEqual(output_path("test/actual/basic.asm"), "test/actual/basic.obj")
+        self.assertEqual(output_path("prog.asm"), "prog.obj")
+        self.assertEqual(output_path("noext"), "noext.obj")
 
 
 if __name__ == "__main__":

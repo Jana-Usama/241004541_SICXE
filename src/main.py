@@ -1,3 +1,4 @@
+import os
 import sys
 
 from errors import AssemblerError
@@ -19,6 +20,11 @@ def assemble(lines):
     program = pass1(lines)
     items = pass2(program)
     return object_program(program, items)
+
+
+# The default output file: same name and folder as the source, with the .obj extension.
+def output_path(source_path):
+    return os.path.splitext(source_path)[0] + ".obj"
 
 
 def main():
@@ -45,10 +51,10 @@ def main():
     for record in records:
         print(record)
 
-    if len(sys.argv) == 3:
-        with open(sys.argv[2], "w") as f:
-            f.write("\n".join(records) + "\n")
-        print(f"Object program written to {sys.argv[2]}")
+    out = sys.argv[2] if len(sys.argv) == 3 else output_path(path)
+    with open(out, "w") as f:
+        f.write("\n".join(records) + "\n")
+    print(f"Object program written to {out}")
 
 
 if __name__ == "__main__":
