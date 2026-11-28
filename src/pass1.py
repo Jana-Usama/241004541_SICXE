@@ -76,6 +76,38 @@ def is_valid_label(label):
     return label[0].isalpha() and label.replace("_", "a").isalnum()
 
 
+#Adds a literal to the literal table
+#A literal that is already in the table is not added again
+
+def add_literal(program, operand, line_number):
+    kind = operand[1:2].upper()
+    if kind not in ("C", "X"):
+        raise AssemblerError(f"Invalid literal '{operand}'", line_number)
+    key = "=" + kind + operand[2:]
+    if kind == "X":
+        key = key.upper()
+    if key not in program["littab"]:
+        length = byte_length(operand[1:], line_number)
+        program["littab"][key] = {"length": length, "address": None}
+
+
+#Places every literal that has no address yet at the current location counter
+#and adds one record for each of them
+
+def assign_literals(program, line_number):
+    for key, entry in program["littab"].items():
+        if entry["address"] is None:
+            entry["address"] = program["locctr"]
+            program["records"].append({
+                "line": line_number,
+                "loc": program["locctr"],
+                "label": "*",
+                "opcode": key,
+                "operand": "",
+            })
+            program["locctr"] += entry["length"]
+
+
 #Runs Pass 1. Returns a dictionary with the program name, the start address,
 #the location counter and a list of records
 
@@ -84,7 +116,7 @@ def pass1(lines):
     if not statements:
         raise AssemblerError("Source file has no statements")
 
-    program = {"name": "", "start": 0, "locctr": 0, "records": [], "symtab": {}}
+    program = {"name": "", "start": 0, "locctr": 0, "records": [], "symtab": {}, "littab": {}}
 
     for index, (number, text) in enumerate(statements):
         label, opcode, operand = split_line(number, text)
@@ -110,6 +142,10 @@ def pass1(lines):
                 raise AssemblerError(f"Invalid operation code '{opcode}'", number)
             program["locctr"] += length
 
+            info = lookup_instruction(opcode)
+            if info is not None and info[0] in (3, 4) and operand.startswith("="):
+                add_literal(program, operand, number)
+
         if program["locctr"] > MAX_ADDRESS + 1:
             raise AssemblerError("Program exceeds the available memory", number)
 
@@ -128,5 +164,10 @@ def pass1(lines):
             "opcode": opcode,
             "operand": operand,
         })
+
+        if opcode in ("LTORG", "END"):
+            assign_literals(program, number)
+            if program["locctr"] > MAX_ADDRESS + 1:
+                raise AssemblerError("Program exceeds the available memory", number)
 
     return program
