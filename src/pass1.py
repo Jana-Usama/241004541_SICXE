@@ -116,10 +116,13 @@ def pass1(lines):
     if not statements:
         raise AssemblerError("Source file has no statements")
 
-    program = {"name": "", "start": 0, "locctr": 0, "records": [], "symtab": {}, "littab": {}}
+    program = {"name": "", "start": 0, "locctr": 0, "records": [], "symtab": {}, "littab": {},
+               "length": 0, "first": 0, "ended": False}
 
     for index, (number, text) in enumerate(statements):
         label, opcode, operand = split_line(number, text)
+        if program["ended"]:
+            raise AssemblerError("Statement after END", number)
         location = program["locctr"]
 
         if opcode == "START":
@@ -133,7 +136,10 @@ def pass1(lines):
             program["locctr"] = start
             location = start
         elif opcode == "END":
-            pass
+            program["ended"] = True
+            program["end_operand"] = operand
+            program["end_line"] = number
+
         else:
             length = instruction_length(opcode)
             if length is None and opcode in DIRECTIVES:
@@ -169,5 +175,19 @@ def pass1(lines):
             assign_literals(program, number)
             if program["locctr"] > MAX_ADDRESS + 1:
                 raise AssemblerError("Program exceeds the available memory", number)
+
+    if not program["ended"]:
+        raise AssemblerError("Missing END directive")
+
+    program["length"] = program["locctr"] - program["start"]
+
+    if program["end_operand"] == "":
+        program["first"] = program["start"]
+    else:
+        key = program["end_operand"].upper()
+        if key not in program["symtab"]:
+            raise AssemblerError(f"Undefined symbol '{program['end_operand']}' in END operand",
+                                 program["end_line"])
+        program["first"] = program["symtab"][key]
 
     return program
