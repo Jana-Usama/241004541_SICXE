@@ -2,10 +2,28 @@ import os
 import sys
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "src"))
 
 from errors import AssemblerError
-from pass2 import format1_code, format2_code
+from main import read_source
+from pass1 import pass1
+from pass2 import format1_code, format2_code, format34_code
+
+SAMPLE = os.path.join(HERE, "sample.asm")
+
+
+#Runs Pass 1 on a program body and returns the program
+
+def assemble1(*body):
+    return pass1(["T START 0"] + list(body) + ["        END"])
+
+
+#Object code of statement number n
+
+def code34(body, n, base=None):
+    p = assemble1(*body)
+    return format34_code(p["records"][n], p, base)
 
 
 class TestFormat12(unittest.TestCase):
@@ -28,6 +46,55 @@ class TestFormat12(unittest.TestCase):
         with self.assertRaises(AssemblerError) as cm:
             format2_code("CLEAR", "Q", 3)
         self.assertEqual(str(cm.exception), "Error at line 3: Invalid register 'Q'")
+
+
+class TestFormat34(unittest.TestCase):
+    def test_sample_program(self):
+        p = pass1(read_source(SAMPLE))
+        r = p["records"]
+        self.assertEqual(format34_code(r[1], p, None), ("010005", False))
+        self.assertEqual(format34_code(r[2], p, None), ("0F2000", False))
+
+    def test_immediate_symbol(self):
+        self.assertEqual(code34(["        LDA     #FOO", "FOO WORD 1"], 1)[0], "012000")
+
+    def test_extended_with_symbol(self):
+        body = ["        +JSUB   FOO", "FOO RSUB"]
+        self.assertEqual(code34(body, 1), ("4B100004", True))
+        self.assertEqual(code34(body, 2), ("4F0000", False))
+
+    def test_extended_immediate_number(self):
+        self.assertEqual(code34(["        +LDA    #5"], 1), ("01100005", False))
+
+    def test_indexed(self):
+        self.assertEqual(code34(["        STCH    BUF,X", "BUF RESB 1"], 1)[0], "57A000")
+
+    def test_indirect(self):
+        self.assertEqual(code34(["        J       @PTR", "PTR WORD 0"], 1)[0], "3E2000")
+
+    def test_pc_relative_backwards(self):
+        self.assertEqual(code34(["BACK WORD 1", "        LDA     BACK"], 2)[0], "032FFA")
+
+    def test_base_relative(self):
+        body = ["FIRST LDA TAIL", "BUF RESB 4096", "TAIL WORD 1"]
+        self.assertEqual(code34(body, 1, 0x1003), ("034000", False))
+
+    def test_out_of_range_without_base(self):
+        with self.assertRaises(AssemblerError) as cm:
+            code34(["FIRST LDA TAIL", "BUF RESB 4096", "TAIL WORD 1"], 1)
+        self.assertEqual(str(cm.exception),
+                         "Error at line 2: Address out of range for PC and base relative addressing")
+
+    def test_undefined_symbol(self):
+        with self.assertRaises(AssemblerError) as cm:
+            code34(["        LDA     NOPE"], 1)
+        self.assertEqual(str(cm.exception), "Error at line 2: Undefined symbol 'NOPE'")
+
+    def test_immediate_too_large(self):
+        with self.assertRaises(AssemblerError) as cm:
+            code34(["        LDA     #5000"], 1)
+        self.assertEqual(str(cm.exception),
+                         "Error at line 2: Value is out of range for this instruction format")
 
 
 if __name__ == "__main__":
