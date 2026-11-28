@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "src"))
 from errors import AssemblerError
 from main import read_source
 from pass1 import pass1
-from pass2 import format1_code, format2_code, format34_code
+from pass2 import format1_code, format2_code, format34_code, pass2
 
 SAMPLE = os.path.join(HERE, "sample.asm")
 
@@ -95,6 +95,54 @@ class TestFormat34(unittest.TestCase):
             code34(["        LDA     #5000"], 1)
         self.assertEqual(str(cm.exception),
                          "Error at line 2: Value is out of range for this instruction format")
+
+
+
+#Runs both passes on a program body and returns the Pass 2 items
+
+def run(*body):
+    return pass2(assemble1(*body))
+
+
+def codes(*body):
+    return [i["code"] for i in run(*body)]
+
+
+class TestPass2(unittest.TestCase):
+    def test_sample_program(self):
+        items = pass2(pass1(read_source(SAMPLE)))
+        self.assertEqual([i["code"] for i in items if i["code"]], ["010005", "0F2000"])
+        self.assertTrue(items[-1]["reserve"])
+
+    def test_byte_and_word(self):
+        self.assertEqual(
+            codes("A BYTE C'EOF'", "B BYTE X'f1'", "C WORD 5", "D WORD -1"),
+            ["454F46", "F1", "000005", "FFFFFF"])
+
+    def test_invalid_word(self):
+        with self.assertRaises(AssemblerError) as cm:
+            run("A WORD ABC")
+        self.assertEqual(str(cm.exception), "Error at line 2: Invalid WORD operand 'ABC'")
+
+    def test_literal_pool(self):
+        self.assertEqual(codes("        LDA     =C'AB'"), ["032000", "4142"])
+
+    def test_reserve_has_no_code(self):
+        items = run("A RESW 2", "B RESB 3")
+        self.assertEqual([(i["code"], i["reserve"]) for i in items], [("", True), ("", True)])
+
+    def test_base_directive(self):
+        self.assertEqual(
+            codes("        +LDB    #TAIL", "        BASE    TAIL", "FIRST LDA TAIL",
+                  "BUF RESB 4096", "TAIL WORD 1"),
+            ["69101007", "034000", "", "000001"])
+
+    def test_nobase_removes_base(self):
+        with self.assertRaises(AssemblerError) as cm:
+            run("        +LDB    #TAIL", "        BASE    TAIL", "        NOBASE",
+                "FIRST LDA TAIL", "BUF RESB 4096", "TAIL WORD 1")
+        self.assertEqual(str(cm.exception),
+                         "Error at line 5: Address out of range for PC and base relative addressing")
 
 
 if __name__ == "__main__":

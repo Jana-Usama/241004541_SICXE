@@ -1,7 +1,6 @@
 from errors import AssemblerError
 from parser import analyze_operand
-from tables import FORMAT1, FORMAT2, FORMAT34, REGISTER_CODES
-
+from tables import DIRECTIVES, FORMAT1, FORMAT2, FORMAT34, REGISTER_CODES, lookup_instruction
 
 #Formats a number as uppercase hex with a fixed number of digits
 
@@ -79,7 +78,7 @@ def find_target(value, program, line):
 
 
 #Object code of a format 3 or 4 instruction
-#base is the current base value or none
+#base is the current BASE value or none
 
 def format34_code(record, program, base):
     line = record["line"]
@@ -123,3 +122,78 @@ def format34_code(record, program, base):
         return to_hex(word, 8), modify
     word = ((opcode | ni) << 16) | (xbpe << 12) | disp
     return to_hex(word, 6), modify
+
+
+#Object code of a constant
+
+def byte_data(operand, line):
+    kind = operand[0].upper()
+    body = operand[2:-1]
+    if kind == "C":
+        try:
+            return body.encode("ascii").hex().upper()
+        except UnicodeEncodeError:
+            raise AssemblerError("Character constant must be ASCII", line)
+    return body.upper()
+
+
+#Object code of a WORD directive
+
+def word_data(operand, line):
+    try:
+        value = int(operand)
+    except ValueError:
+        raise AssemblerError(f"Invalid WORD operand '{operand}'", line)
+    if not -8388608 <= value <= 16777215:
+        raise AssemblerError("WORD value is out of range", line)
+    return to_hex(value & 0xFFFFFF, 6)
+
+
+#The value given to BASE: a decimal number or a symbol
+
+def base_value(operand, program, line):
+    if operand == "":
+        raise AssemblerError("Missing operand", line)
+    if operand.isdigit():
+        return int(operand)
+    return find_target(operand, program, line)
+
+
+#Runs Pass 2
+
+def pass2(program):
+    base = None
+    items = []
+    for record in program["records"]:
+        opcode = record["opcode"]
+        operand = record["operand"]
+        line = record["line"]
+        item = {"loc": record["loc"], "code": "", "reserve": False,
+                "modify": False, "line": line}
+
+        if record["label"] == "*":
+            item["code"] = byte_data(opcode[1:], line)
+        elif opcode == "BASE":
+            base = base_value(operand, program, line)
+        elif opcode == "NOBASE":
+            base = None
+        elif opcode in ("RESW", "RESB"):
+            item["reserve"] = True
+        elif opcode == "WORD":
+            item["code"] = word_data(operand, line)
+        elif opcode == "BYTE":
+            item["code"] = byte_data(operand, line)
+        elif opcode in DIRECTIVES:
+            pass
+        else:
+            fmt = lookup_instruction(opcode)[0]
+            if fmt == 1:
+                item["code"] = format1_code(opcode)
+            elif fmt == 2:
+                item["code"] = format2_code(opcode, operand, line)
+            else:
+                item["code"], item["modify"] = format34_code(record, program, base)
+
+        if item["code"] or item["reserve"]:
+            items.append(item)
+    return items
