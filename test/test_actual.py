@@ -18,30 +18,30 @@ def assemble_file(*parts):
 class TestActualPrograms(unittest.TestCase):
     def test_sample(self):
         self.assertEqual(assemble_file("sample.asm"),
-                         ["HCOPY  001000000009", "T001000060100050F2000", "E001000"])
+                         ["H^COPY  ^001000^000009", "T^001000^06^010005^0F2000", "E^001000"])
 
     def test_basic(self):
         self.assertEqual(assemble_file("actual", "basic.asm"), [
-            "HPROG  00010000001A",
-            "T000100140100056920110F200B0320033F2FF148454C4C4F",
-            "T00011703000005",
-            "E000100"])
+            "H^PROG  ^000100^00001A",
+            "T^000100^14^010005^692011^0F200B^032003^3F2FF1^48454C4C4F",
+            "T^000117^03^000005",
+            "E^000100"])
 
     def test_formats(self):
         self.assertEqual(assemble_file("actual", "formats.asm"), [
-            "HDEMO  00000000001E",
-            "T00000017B410B400C4AC044B10001457A0093E200A4F00004F0000",
-            "T00001B03000000",
-            "M00000805",
-            "E000000"])
+            "H^DEMO  ^000000^00001E",
+            "T^000000^17^B410^B400^C4^AC04^4B100014^57A009^3E200A^4F0000^4F0000",
+            "T^00001B^03^000000",
+            "M^000008^05",
+            "E^000000"])
 
     def test_literals(self):
         self.assertEqual(assemble_file("actual", "literals.asm"), [
-            "HLITS  000000001010",
-            "T0000000D0320076910100D074000454F46",
-            "T00100D03000001",
-            "M00000405",
-            "E000000"])
+            "H^LITS  ^000000^001010",
+            "T^000000^0D^032007^6910100D^074000^454F46",
+            "T^00100D^03^000001",
+            "M^000004^05",
+            "E^000000"])
 
     def test_error_program(self):
         with self.assertRaises(AssemblerError) as cm:
