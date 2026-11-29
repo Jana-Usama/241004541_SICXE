@@ -45,7 +45,7 @@ class TestActualPrograms(unittest.TestCase):
 
     def test_error_program(self):
         with self.assertRaises(AssemblerError) as cm:
-            assemble_file("error.asm")
+            assemble_file("actual", "error.asm")
         self.assertEqual(str(cm.exception), "Error at line 3: Undefined symbol 'MISSING'")
 
 
