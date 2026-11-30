@@ -46,11 +46,18 @@ def text_records(items):
             for start, pieces, size in chunks]
 
 
-#M records: one for every format 4 instruction that uses a symbol
+#M records for relocatable fields
 
 def modification_records(items):
-    return [SEP.join(["M", to_hex(item["loc"] + 1, 6), "05"])
-            for item in items if item["modify"]]
+    records = []
+
+    for item in items:
+        for location, length in item.get("modifications", []):
+            records.append(
+                SEP.join(["M", to_hex(location, 6), length])
+            )
+
+    return records
 
 
 #E record: the address of the first instruction to execute
@@ -62,5 +69,9 @@ def end_record(program):
 #Returns the whole object program as a list of lines
 
 def object_program(program, items):
-    return ([header_record(program)] + text_records(items)
-            + modification_records(items) + [end_record(program)])
+    return (
+        [header_record(program)]
+        + text_records(items)
+        + modification_records(items)
+        + [end_record(program)]
+    )

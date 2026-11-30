@@ -149,6 +149,22 @@ def word_data(operand, line):
     return to_hex(value & 0xFFFFFF, 6)
 
 
+#Encodes a WORD value and knows if it needs relocation
+
+def encode_word(operand, program, line):
+    try:
+        value = int(operand)
+        relocatable = False
+    except ValueError:
+        value = find_target(operand, program, line)
+        relocatable = True
+
+    if not -8388608 <= value <= 16777215:
+        raise AssemblerError("WORD value is out of range", line)
+
+    return to_hex(value & 0xFFFFFF, 6), relocatable
+
+
 #The value given to BASE: a decimal number or a symbol
 
 def base_value(operand, program, line):
@@ -169,7 +185,7 @@ def pass2(program):
         operand = record["operand"]
         line = record["line"]
         item = {"loc": record["loc"], "code": "", "reserve": False,
-                "modify": False, "line": line}
+        "modify": False, "modifications": [], "line": line}
 
         if record["label"] == "*":
             item["code"] = byte_data(opcode[1:], line)
@@ -180,7 +196,9 @@ def pass2(program):
         elif opcode in ("RESW", "RESB"):
             item["reserve"] = True
         elif opcode == "WORD":
-            item["code"] = word_data(operand, line)
+            item["code"], relocatable = encode_word(operand, program, line)
+            if relocatable:
+                item["modifications"].append((record["loc"], "06"))
         elif opcode == "BYTE":
             item["code"] = byte_data(operand, line)
         elif opcode in DIRECTIVES:
@@ -193,6 +211,8 @@ def pass2(program):
                 item["code"] = format2_code(opcode, operand, line)
             else:
                 item["code"], item["modify"] = format34_code(record, program, base)
+                if item["modify"]:
+                    item["modifications"].append((record["loc"] + 1, "05"))
 
         if item["code"] or item["reserve"]:
             items.append(item)
