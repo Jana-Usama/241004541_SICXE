@@ -48,7 +48,6 @@ class TestActualPrograms(unittest.TestCase):
             assemble_file("actual", "error.asm")
         self.assertEqual(str(cm.exception), "Error at line 3: Undefined symbol 'MISSING'")
 
-
     def test_example(self):
         self.assertEqual(assemble_file("actual", "example.asm"), [
             "H^MAIN  ^004000^00103D",
@@ -59,6 +58,13 @@ class TestActualPrograms(unittest.TestCase):
             "M^004015^05",
             "E^004000"])
 
+    def test_guide_demo(self):
+        self.assertEqual(assemble_file("demo.asm"), [
+            "H^DEMO  ^000000^000013",
+            "T^000000^0D^C8^A003^010005^0F2004^4B100010",
+            "T^000010^03^4F0000",
+            "M^00000A^05",
+            "E^000000"])
 
 class TestOutputPath(unittest.TestCase):
     def test_output_path(self):
